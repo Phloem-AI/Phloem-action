@@ -1,0 +1,57 @@
+name: Phloem-AI PR Test
+description: Test the locally built app of a pull request with Phloem and comment the report
+
+inputs:
+  start-command: { required: true }
+  build-command: { default: npm ci && npm run build }
+  url: { default: "http://localhost:3000" }
+  auth-token: { default: "" }
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with: { node-version: 22 }
+
+    - name: Install, build and start
+      shell: bash
+      env:
+        BUILD: ${{ inputs.build-command }}
+        START: ${{ inputs.start-command }}
+        URL: ${{ inputs.url }}
+      run: |
+        npm install -g phloem-ai@0.1.7 --allow-scripts=phloem-ai
+        bash -eo pipefail -c "$BUILD"
+        nohup bash -c "$START" > "$RUNNER_TEMP/app.log" 2>&1 &
+        curl -sf --retry 60 --retry-delay 2 --retry-all-errors "$URL" > /dev/null || { cat "$RUNNER_TEMP/app.log"; exit 1; }
+
+    - name: Test with Phloem
+      shell: bash
+      env:
+        PHLOEM_PAT: ${{ inputs.auth-token }}
+        URL: ${{ inputs.url }}
+      run: |
+        status=0
+        rm -f test-report.md
+        if [ -n "$PHLOEM_PAT" ]; then
+          timeout 15m phloem-ai --headless --auth-token "$PHLOEM_PAT" "Test the web app running locally at $URL" || status=1
+          [ -s test-report.md ] || { echo "Phloem produced no report. Check the logs." > test-report.md; status=1; }
+        else
+          echo "AI testing skipped: no auth token (expected for fork PRs)." > test-report.md
+        fi
+        exit $status
+
+    - name: Publish report
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+        FORK: ${{ github.event.pull_request.head.repo.fork }}
+      run: |
+        [ -f test-report.md ] || echo "Phloem did not run: setup or build failed." > test-report.md
+        head -c 60000 test-report.md > "$RUNNER_TEMP/comment.md"
+        cat "$RUNNER_TEMP/comment.md" >> "$GITHUB_STEP_SUMMARY"
+        if [ "$FORK" != "true" ]; then
+          gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md" --edit-last --create-if-none
+        fi
