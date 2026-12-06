@@ -21,10 +21,25 @@ runs:
         URL: ${{ inputs.url }}
       run: |
         npm install -g phloem-ai@0.1.7 --allow-scripts=phloem-ai
-        npx playwright install chromium --with-deps
+        PKG="$(npm root -g)/phloem-ai"
+        CLI="$(cd "$PKG" && node -e "
+        for (const m of ['playwright','playwright-core']) {
+          try { console.log(require('path').join(require('path').dirname(require.resolve(m + '/package.json')), 'cli.js')); break } catch {}
+        }")"
+        node "$CLI" install chromium --with-deps
         bash -eo pipefail -c "$BUILD"
         nohup bash -c "$START" > "$RUNNER_TEMP/app.log" 2>&1 &
         curl -sf --retry 60 --retry-delay 2 --retry-all-errors "$URL" > /dev/null || { cat "$RUNNER_TEMP/app.log"; exit 1; }
+
+    - name: Debug browser
+      shell: bash
+      run: |
+        cd "$(npm root -g)/phloem-ai"
+        node -e "
+        let p; try { p = require('playwright') } catch { p = require('playwright-core') }
+        p.chromium.launch().then(b => { console.log('launch ok', b.version()); return b.close() })
+          .catch(e => { console.error(e.message); process.exit(1) })"
+        ls ~/.cache/ms-playwright || true
 
     - name: Test with Phloem
       shell: bash
