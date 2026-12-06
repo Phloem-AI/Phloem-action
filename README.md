@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
-      - uses: phloem-ai/phloem-action@v1
+      - uses: phloem-ai/phloem-action@main
         with:
           start-command: npm start
           auth-token: ${{ secrets.PHLOEM_PAT }}
