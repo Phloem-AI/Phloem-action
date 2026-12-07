@@ -41,6 +41,10 @@ runs:
           .catch(e => { console.error(e.message); process.exit(1) })"
         ls ~/.cache/ms-playwright || true
 
+    - name: Allow Chromium sandbox
+      shell: bash
+      run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+
     - name: Test with Phloem
       shell: bash
       env:
