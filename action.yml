@@ -20,7 +20,7 @@ runs:
         START: ${{ inputs.start-command }}
         URL: ${{ inputs.url }}
       run: |
-        npm install -g phloem-ai@0.1.7 --allow-scripts=phloem-ai
+        npm install -g phloem-ai@0.1.8 --allow-scripts=phloem-ai
         PKG="$(npm root -g)/phloem-ai"
         CLI="$(cd "$PKG" && node -e "
         for (const m of ['playwright','playwright-core']) {
